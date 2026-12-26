@@ -149,7 +149,12 @@ def needs_ocr(
         # If PDF has extractable text >= threshold → NO OCR. Saves compute for design-heavy PDFs.
         c = config or Config()
         text_length = text_result.get("text_length", 0)
-        if text_length >= c.hard_digital_text_threshold:
+        # A long digital page must not hide scanned pages in a mixed PDF.
+        has_sparse_pages = page_level and any(
+            page.get("text_length", 0) < constants.MIN_TEXT_LENGTH
+            for page in text_result.get("pages", [])
+        )
+        if text_length >= c.hard_digital_text_threshold and not has_sparse_pages:
             telemetry.emit_with_callback(
                 telemetry_callback,
                 "digital_guard_exit",

@@ -47,6 +47,11 @@ def format_as_json(result: ExtractionResult) -> Dict[str, Any]:
     return result.model_dump(mode="json")
 
 
+def _layout_markdown(element) -> str:
+    """Keep column gaps and line breaks visible after Markdown whitespace folding."""
+    return "  \n".join(line.replace("\t", "\u2003\u2003", 1) for line in element.text.splitlines())
+
+
 def format_as_markdown(
     result: ExtractionResult, clean: bool = False, structured: bool = False
 ) -> str:
@@ -165,7 +170,9 @@ def format_as_markdown(
             lines.append("")
 
             for elem in page_elements:
-                if elem.element_type == ElementType.TITLE:
+                if elem.metadata.get("layout_rows"):
+                    lines.extend([_layout_markdown(elem), ""])
+                elif elem.element_type == ElementType.TITLE:
                     lines.append(f"# {elem.text}")
                     lines.append("")
                 elif elem.element_type == ElementType.HEADING:
@@ -238,7 +245,9 @@ def _render_page_content(
 
     elem_texts = []
     for elem in page_elements:
-        if elem.element_type == ElementType.TITLE:
+        if elem.metadata.get("layout_rows"):
+            elem_texts.append(("layout", _layout_markdown(elem)))
+        elif elem.element_type == ElementType.TITLE:
             elem_texts.append(("title", f"# {elem.text}"))
         elif elem.element_type == ElementType.HEADING:
             elem_texts.append(("heading", f"## {elem.text}"))
@@ -508,7 +517,7 @@ def _structure_markdown_lines(elem_texts: list) -> list:
         text_stripped = text.strip()
 
         # Title or heading - keep as is
-        if typ in ("title", "heading"):
+        if typ in ("title", "heading", "layout"):
             lines.append(text)
             lines.append("")
             i += 1

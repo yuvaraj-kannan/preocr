@@ -170,7 +170,8 @@ def prepare_for_ocr(
     Returns:
         Processed image(s) as numpy array or list of arrays. If return_meta, tuple (img, meta).
     """
-    _ensure_opencv()
+    if steps is not None:
+        _ensure_opencv()
 
     # steps=None -> no preprocessing
     if steps is None:

@@ -160,6 +160,74 @@ See [docs/OCR_DECISION_MODEL.md](docs/OCR_DECISION_MODEL.md) for the full specif
 
 Requires `pip install preocr[layout-refinement]`.
 
+### Upgrading to PreOCR 2.0
+
+Use `pip install --upgrade preocr==2.0.0`. Existing detection and native extraction
+entry points remain available. For mixed PDFs, page-level decisions may now flag
+sparse pages even when other pages contain substantial text.
+
+Two-column PDF blocks can now split into multiple elements. Use
+`element.metadata.get("layout_rows")` for paired cells with text and optional
+PDF coordinates. Paired text uses tabs between columns and newlines between rows.
+Avoid relying on fixed element indices.
+
+For a PyMuPDF image placement, retrieve the embedded bytes from the **same PDF**
+using its positive cross-reference number. A rendered crop includes any other
+content inside the rectangle. Use the crop for inline images without a reference.
+
+```python
+import pymupdf
+from preocr import extract_native_data
+
+result = extract_native_data("document.pdf", include_images=True)
+with pymupdf.open("document.pdf") as doc:
+    for image in result.images:
+        ref = image.metadata.get("image_index", 0)
+        if image.metadata.get("extraction_method") == "pymupdf" and ref > 0:
+            data = doc.extract_image(ref)["image"]
+        else:
+            box = image.bbox
+            page = doc[box.page_number - 1]
+            data = page.get_pixmap(clip=(box.x0, box.y0, box.x1, box.y1)).tobytes("png")
+```
+
+### Optional CPU OCR and page routing
+
+In PreOCR 2.0, install only the engine you intend to use:
+
+```bash
+pip install "preocr[tesseract]==2.0.0"  # Also install the Tesseract executable and language data
+pip install "preocr[rapidocr]==2.0.0"   # RapidOCR with ONNX Runtime
+pip install "preocr[paddleocr]==2.0.0"  # PaddleOCR with CPU PaddlePaddle
+```
+
+Installation does not enable OCR. Without an engine, scanned pages are listed
+in both `pages_needing_ocr` and `skipped_pages` and their content is null.
+Page numbers start at 1. No OCR model is loaded for native-only documents.
+
+```python
+from preocr import process_document, process_documents
+
+result = process_document("mixed.pdf")
+print(result["pages_needing_ocr"], result["skipped_pages"])
+print(result["complete"])
+
+# Select one installed engine explicitly, or pass a grayscale NumPy image -> str callable.
+result = process_document("mixed.pdf", ocr_engine="rapidocr")
+batch = process_documents(["a.pdf", "b.pdf"], ocr_engine="tesseract")
+```
+
+Engine names are `tesseract`, `rapidocr` and `paddleocr`. Neural engines may download
+models on first use. Wheel availability depends on the platform and Python version.
+A missing selected backend raises an installation error when needed. Check
+`errors` and `failed_pages` for processing failures.
+
+The default Markdown result includes `complete` and `pagewise` in source order.
+Use `output_format="pydantic"` or `"json"` to include structured native extraction
+under `native`. JSON page keys are strings. OCR pages contribute plain text.
+Batch results follow input order. The default is one worker. With `max_workers>1`,
+use picklable callbacks and a Python main guard on Windows.
+
 ### Document Extraction (`extract_native_data`)
 
 Starting with 1.11.1, `pip install preocr` installs PyMuPDF by default.
@@ -758,7 +826,7 @@ PreOCR focuses on **OCR routing**—it doesn't perform extraction by default. Us
 ## Frequently Asked Questions (FAQ)
 
 **Does PreOCR perform OCR?**  
-No. PreOCR is an **OCR detection** library—it analyzes files to determine if OCR is needed. It does not run OCR itself. Use it to decide whether to call Tesseract, Textract, or another OCR engine.
+OCR is optional. Select an installed engine with `process_document(path, ocr_engine="rapidocr")` or pass your own callable. Without an engine, PreOCR reports which pages need OCR and skips them.
 
 **How accurate is PreOCR for PDF OCR detection?**  
 PreOCR achieves 92–95% accuracy with the hybrid pipeline. Validation on benchmark datasets reached 100% accuracy (10/10 PDFs correct).

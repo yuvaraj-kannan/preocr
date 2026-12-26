@@ -2,6 +2,7 @@
 
 from .core.detector import needs_ocr
 from .core.extractor import extract_native_data
+from .processing import DocumentResult, process_document, process_documents
 from .planner import intent_refinement, plan_ocr_for_document
 from .preprocess import PreprocessConfig, prepare_for_ocr
 from .utils.batch import BatchProcessor, BatchResults
@@ -24,6 +25,9 @@ __all__ = [
     # Main API
     "needs_ocr",
     "extract_native_data",
+    "DocumentResult",
+    "process_document",
+    "process_documents",
     "prepare_for_ocr",
     "plan_ocr_for_document",
     "intent_refinement",

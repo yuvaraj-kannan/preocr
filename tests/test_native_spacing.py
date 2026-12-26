@@ -76,3 +76,56 @@ def test_table_order(tmp_path, monkeypatch, fallback):
     assert result.tables
     md = extract_native_data(path, output_format="markdown", markdown_clean=True)["complete"]
     assert md.index("| Red pen | 2 | 10 |") < md.index("| Ink | 3 | 15 |")
+
+
+@pytest.mark.parametrize("include_bbox", [True, False])
+def test_layout_rows_separate_prose_and_preserve_positions(include_bbox):
+    from preocr.extraction.formatters import format_result
+    from preocr.extraction.schemas import ExtractionResult
+
+    def line(text, x, y):
+        box = [x, y, x + 60, y + 10]
+        return {"bbox": box, "spans": [{"text": text, "bbox": box, "size": 10}]}
+
+    lines = [
+        line("Earlier text", 20, 80),
+        line("2025", 300, 101),
+        line("Engineer", 20, 100),
+        line("Company", 20, 115),
+        line("India", 300, 115),
+        line("Next paragraph", 20, 130),
+    ]
+    page = SimpleNamespace(get_text=lambda mode: {"blocks": [{"lines": lines}]})
+    elements = pdf._extract_page_elements_pymupdf(page, 1, 400, 600, 0, include_bbox)
+    assert [e.text for e in elements] == [
+        "Earlier text",
+        "Engineer\t2025\nCompany\tIndia",
+        "Next paragraph",
+    ]
+    result = ExtractionResult(
+        file_path="layout.pdf",
+        file_type="pdf",
+        extraction_method="native",
+        overall_confidence=1,
+        elements=elements,
+    )
+    rows = format_result(result, "json")["elements"][1]["metadata"]["layout_rows"]
+    assert [[c["text"] for c in row] for row in rows] == [
+        ["Engineer", "2025"],
+        ["Company", "India"],
+    ]
+    if include_bbox:
+        assert rows[0][1]["bbox"] == [300, 101, 360, 111]
+        assert elements[1].bbox.y0 == 100
+        assert elements[1].bbox.y1 == 125
+    else:
+        assert all("bbox" not in c for row in rows for c in row)
+    for clean, structured in [(True, False), (True, True), (False, False)]:
+        md = format_result(result, "markdown", markdown_clean=clean, markdown_structured=structured)
+        for output in [md["complete"], md["pagewise"][1]]:
+            assert "Engineer\u2003\u20032025  \nCompany\u2003\u2003India" in output
+            assert (
+                output.index("Earlier text")
+                < output.index("Engineer")
+                < output.index("Next paragraph")
+            )

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-26
+
+### Added
+
+- **Page routing**: Use process_document and process_documents for single files or ordered batches. Without an OCR engine, scanned pages are skipped and reported by page number.
+- **Optional CPU OCR**: Select Tesseract, RapidOCR, PaddleOCR or a custom callback. Install only the engine you need.
+- **Layout metadata**: Read paired cells and their bounding boxes in layout_rows.
+
+### Fixed
+
+- **Mixed PDFs**: Long digital pages no longer hide scanned pages during page-level detection.
+- **Embedded images**: Report visible image placements, dimensions and PDF image references without the bad image name error.
+
+### Breaking Changes
+
+- **PDF text assembly**: Paired columns use tabs between cells and newlines between rows. Element boundaries and counts can change. Consumers should use layout_rows instead of fixed element offsets.
+
 ## [1.11.1] - 2026-12-26
 
 ### Fixed

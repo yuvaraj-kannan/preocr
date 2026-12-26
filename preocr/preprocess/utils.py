@@ -46,9 +46,9 @@ def _ensure_opencv() -> None:
 
 def _load_image(path: Union[str, Path]) -> np.ndarray:
     """Load image file as numpy array (grayscale for downstream steps)."""
-    _ensure_opencv()
-    assert cv2 is not None  # ensured by _ensure_opencv
     if Image is None:
+        _ensure_opencv()
+        assert cv2 is not None
         img = cv2.imread(str(path))
         if img is None:
             raise OSError(f"Could not read image: {path}")
@@ -85,8 +85,6 @@ def _pdf_page_to_array(
     Uses zoom = dpi/72 to tie scale to target DPI.
     Respects page_indices - only render requested pages.
     """
-    _ensure_opencv()
-    assert cv2 is not None  # ensured by _ensure_opencv
     if fitz is None:
         raise ImportError(
             "PyMuPDF (fitz) is required for PDF preprocessing. " "Install with: pip install pymupdf"
@@ -102,6 +100,11 @@ def _pdf_page_to_array(
             if idx < 0 or idx >= len(doc):
                 continue
             page = doc[idx]
+            if cv2 is None:
+                pix = page.get_pixmap(matrix=matrix, colorspace=fitz.csGRAY)
+                gray = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
+                images.append(gray.copy())
+                continue
             pix = page.get_pixmap(matrix=matrix)
             img_array = np.frombuffer(pix.samples, dtype=np.uint8)
 

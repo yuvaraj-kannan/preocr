@@ -780,6 +780,70 @@ def _word_gap(left: dict[str, Any], right: dict[str, Any], gap: float) -> bool:
     return gap >= 0.15 * size
 
 
+def _span_text(spans: List[Dict[str, Any]]) -> str:
+    span_parts = []
+    previous = None
+    for span in spans:
+        value = span.get("text", "")
+        if not value:
+            continue
+        if previous and not (span_parts[-1][-1].isspace() or value[0].isspace()):
+            left, right = previous.get("bbox"), span.get("bbox")
+            if left and right and _word_gap(previous, span, right[0] - left[2]):
+                span_parts.append(" ")
+        span_parts.append(value)
+        previous = span
+    return "".join(span_parts)
+
+
+def _same_visual_row(first, second):
+    """Require substantial vertical overlap, allowing for different font sizes."""
+    a, b = first.get("bbox"), second.get("bbox")
+    if not a or not b:
+        return False
+    height = max(a[3] - a[1], b[3] - b[1])
+    return height > 0 and min(a[3], b[3]) - max(a[1], b[1]) >= 0.65 * height
+
+
+def _visual_blocks(blocks):
+    """Split prose from adjacent two-column rows, keeping source block order."""
+    for block in blocks:
+        lines = [line for line in block.get("lines", []) if line.get("spans")]
+        if not lines:
+            continue
+        rows = []
+        for line in lines:
+            if rows and _same_visual_row(rows[-1][0], line):
+                rows[-1].append(line)
+            else:
+                rows.append([line])
+
+        groups = []
+        for row in rows:
+            paired = False
+            if len(row) == 2 and all(
+                line.get("dir", (1, 0))[0] > 0.99 and not line.get("wmode") for line in row
+            ):
+                left, right = sorted(row, key=lambda line: line["bbox"][0])
+                gap = right["bbox"][0] - left["bbox"][2]
+                # A column gutter is much wider than normal interword spacing.
+                if gap >= 1.25 * max(line["spans"][0].get("size", 12) for line in row):
+                    paired = True
+                    row = [left, right]
+            if not groups or groups[-1][0] != paired:
+                groups.append((paired, []))
+            groups[-1][1].append(row)
+
+        for paired, group in groups:
+            parts = [line for row in group for line in row]
+            rect = block.get("bbox")
+            if len(groups) > 1 and all(line.get("bbox") for line in parts):
+                boxes = [line["bbox"] for line in parts]
+                rect = [min(b[0] for b in boxes), min(b[1] for b in boxes),
+                        max(b[2] for b in boxes), max(b[3] for b in boxes)]
+            yield parts, rect, paired
+
+
 def _extract_page_elements_pymupdf(
     page: Any,
     page_num: int,
@@ -800,38 +864,30 @@ def _extract_page_elements_pymupdf(
     if not text_dict or "blocks" not in text_dict:
         return elements
 
-    for idx, block in enumerate(text_dict["blocks"]):
-        if "lines" not in block:
-            continue
-
+    for idx, (lines, rect, paired) in enumerate(_visual_blocks(text_dict["blocks"])):
         element_id = generate_element_id(f"elem_{start_counter + idx}")
-
-        # Extract text from lines with layout preservation
-        line_texts = []
-        for line in block["lines"]:
-            spans = line.get("spans", [])
-            if not spans:
-                continue
-            span_parts = []
-            previous = None
-            for span in spans:
-                value = span.get("text", "")
-                if not value:
-                    continue
-                if previous and not (span_parts[-1][-1].isspace() or value[0].isspace()):
-                    left, right = previous.get("bbox"), span.get("bbox")
-                    if left and right and _word_gap(previous, span, right[0] - left[2]):
-                        span_parts.append(" ")
-                span_parts.append(value)
-                previous = span
-            line_texts.append("".join(span_parts))
-        text = "\n".join(line_texts)
+        values = [_span_text(line["spans"]) for line in lines]
+        layout = {}
+        if paired:
+            rows = []
+            for i in range(0, len(lines), 2):
+                row = []
+                for j in (i, i + 1):
+                    cell: Dict[str, Any] = {"text": values[j].strip()}
+                    if include_bbox:
+                        cell["bbox"] = list(lines[j]["bbox"])
+                    row.append(cell)
+                rows.append(row)
+            layout["layout_rows"] = rows
+            text = "\n".join("\t".join(cell["text"] for cell in row) for row in rows)
+        else:
+            text = "\n".join(values)
 
         if not text.strip():
             continue
 
         # Calculate bbox
-        bbox_rect = block.get("bbox", [0, 0, page_width, page_height])
+        bbox_rect = rect or [0, 0, page_width, page_height]
         if include_bbox:
             bbox = create_bbox(
                 bbox_rect[0],
@@ -848,8 +904,8 @@ def _extract_page_elements_pymupdf(
         # Classify element type
         font_size = 12
         is_bold = False
-        if block["lines"] and block["lines"][0].get("spans"):
-            span = block["lines"][0]["spans"][0]
+        if lines[0].get("spans"):
+            span = lines[0]["spans"][0]
             font_size = span.get("size", 12)
             is_bold = "bold" in span.get("font", "").lower()
 
@@ -876,7 +932,7 @@ def _extract_page_elements_pymupdf(
             text=text,
             bbox=bbox,
             confidence=confidence,
-            metadata={"font_size": font_size, "is_bold": is_bold},
+            metadata={"font_size": font_size, "is_bold": is_bold, **layout},
             parent_id=None,
             reading_order=None,
         )
@@ -1263,29 +1319,11 @@ def _extract_page_images_pymupdf(
 ) -> List[Element]:
     """Extract images from a page using PyMuPDF."""
     images = []
-    image_list = page.get_images()
-
-    for idx, img_index in enumerate(image_list):
+    # Enumerate visible placements, including repeated and inline images.
+    for idx, info in enumerate(page.get_image_info(xrefs=True)):
         image_id = generate_element_id(f"img_{start_counter + idx}")
-
-        # Get image bbox (approximate)
-        image_rects = page.get_image_bbox(img_index[0])
-        if image_rects:
-            rect = image_rects
-            if include_bbox:
-                bbox = create_bbox(
-                    rect.x0,
-                    rect.y0,
-                    rect.x1,
-                    rect.y1,
-                    page_num,
-                    page_width,
-                    page_height,
-                )
-            else:
-                bbox = create_bbox(0, 0, page_width, page_height, page_num, page_width, page_height)
-        else:
-            bbox = create_bbox(0, 0, page_width, page_height, page_num, page_width, page_height)
+        rect = info["bbox"] if include_bbox else (0, 0, page_width, page_height)
+        bbox = create_bbox(*rect, page_num, page_width, page_height)
 
         image_element = Element(
             element_id=image_id,
@@ -1294,7 +1332,9 @@ def _extract_page_images_pymupdf(
             bbox=bbox,
             confidence=0.9,
             metadata={
-                "image_index": img_index[0],
+                "image_index": info["xref"],
+                "width": info["width"],
+                "height": info["height"],
                 "extraction_method": "pymupdf",
             },
             parent_id=None,

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "preocr"
 dynamic = ["version"]
 
-description = "A fast, layout-aware OCR decision engine for document processing pipelines. Detects whether files truly require OCR before expensive processing, reducing unnecessary OCR calls while preserving extraction reliability."
+description = "Extract native PDF text, route scanned pages to optional CPU OCR engines, and process documents in ordered batches."
 
 readme = { file = "README.md", content-type = "text/markdown" }
 
@@ -70,6 +70,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+tesseract = ["pytesseract>=0.3.10"]
+rapidocr = ["rapidocr>=3.3,<4", "onnxruntime>=1.17"]
+paddleocr = ["paddleocr>=3,<4", "paddlepaddle>=3,<4"]
 dev = [
     "pytest>=7.4.0",
     "pytest-cov>=4.1.0",
