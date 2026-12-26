@@ -10,7 +10,7 @@ on:
 
 jobs:
   create-tag:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Only run if PR was merged and title contains version bump
     if: |
       github.event.pull_request.merged == true &&
@@ -30,7 +30,7 @@ jobs:
           git config --local user.name "GitHub Action"
       
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.9'
       
@@ -78,14 +78,14 @@ jobs:
           if [ -n "$RELEASE_DATE" ]; then
             TAG_MESSAGE="Release $TAG
 
-Release Date: $RELEASE_DATE
-See CHANGELOG.md for detailed changes.
-GitHub: https://github.com/yuvaraj3855/preocr/releases/tag/$TAG"
+          Release Date: $RELEASE_DATE
+          See CHANGELOG.md for detailed changes.
+          GitHub: https://github.com/yuvaraj-kannan/preocr/releases/tag/$TAG"
           else
             TAG_MESSAGE="Release $TAG
 
-See CHANGELOG.md for detailed changes.
-GitHub: https://github.com/yuvaraj3855/preocr/releases/tag/$TAG"
+          See CHANGELOG.md for detailed changes.
+          GitHub: https://github.com/yuvaraj-kannan/preocr/releases/tag/$TAG"
           fi
           
           git tag -a "$TAG" -m "$TAG_MESSAGE"
