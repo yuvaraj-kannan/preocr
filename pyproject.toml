@@ -20,6 +20,7 @@ authors = [
 keywords = [
     "ocr",
     "ocr-decision",
+    "preocr",
     "pre-ocr",
     "document-processing",
     "pdf-analysis",
@@ -55,6 +56,7 @@ classifiers = [
 ]
 
 dependencies = [
+    "pymupdf>=1.23.0",
     "python-magic>=0.4.27",
     "pdfplumber>=0.10.0",
     "python-docx>=1.1.0",
@@ -76,11 +78,9 @@ dev = [
     "mypy>=1.5.0",
     "pre-commit>=3.5.0",
     "opencv-python-headless>=4.8.0",
-    "pymupdf>=1.23.0",
 ]
 layout-refinement = [
     "opencv-python-headless>=4.8.0",
-    "pymupdf>=1.23.0",
 ]
 batch = [
     "tqdm>=4.65.0",
@@ -93,10 +93,10 @@ benchmark = [
 preocr = "preocr.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/yuvaraj3855/preocr"
-Documentation = "https://github.com/yuvaraj3855/preocr#readme"
-Repository = "https://github.com/yuvaraj3855/preocr"
-Issues = "https://github.com/yuvaraj3855/preocr/issues"
+Homepage = "https://github.com/yuvaraj-kannan/preocr"
+Documentation = "https://github.com/yuvaraj-kannan/preocr#readme"
+Repository = "https://github.com/yuvaraj-kannan/preocr"
+Issues = "https://github.com/yuvaraj-kannan/preocr/issues"
 
 [tool.setuptools]
 packages = { find = { exclude = ["examples*", "scripts*", "tests*", "venv*"] } }

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-26
+
+### Fixed
+
+- **PDF spacing**: Preserve word gaps and line breaks in structured text, JSON and Markdown when a PDF positions words without literal spaces.
+
+### Changed
+
+- **PDF dependencies**: Standard installations include PyMuPDF. PreOCR prefers its modern import name and keeps pdfplumber as a fallback.
+
 ## [1.8.1] - 2026-02-26
 
 ### Fixed

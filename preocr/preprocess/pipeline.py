@@ -19,7 +19,7 @@ from preocr.utils.logger import get_logger
 
 fitz: Optional[Any] = None
 try:
-    import fitz as _fitz
+    from .._pymupdf import fitz as _fitz
 
     fitz = _fitz
 except ImportError:

@@ -33,7 +33,7 @@ except ImportError:
     pdfplumber = None  # type: ignore[assignment]
 
 try:
-    import fitz  # PyMuPDF
+    from .._pymupdf import fitz
 except ImportError:
     fitz = None
 
@@ -774,6 +774,12 @@ def _extract_page_elements(
     return elements
 
 
+def _word_gap(left: dict[str, Any], right: dict[str, Any], gap: float) -> bool:
+    """Distinguish word spacing from kerning within one visual line."""
+    size = min(left.get("size") or 12, right.get("size") or 12)
+    return gap >= 0.15 * size
+
+
 def _extract_page_elements_pymupdf(
     page: Any,
     page_num: int,
@@ -790,7 +796,6 @@ def _extract_page_elements_pymupdf(
     """
     elements: List[Element] = []
     text_dict = page.get_text("dict")
-    SPAN_GAP_THRESHOLD = 2.0  # pts - add space when spans are this far apart
 
     if not text_dict or "blocks" not in text_dict:
         return elements
@@ -808,16 +813,17 @@ def _extract_page_elements_pymupdf(
             if not spans:
                 continue
             span_parts = []
-            prev_x1 = None
+            previous = None
             for span in spans:
-                s_text = span.get("text", "")
-                bbox = span.get("bbox", [0, 0, 0, 0])
-                x0, x1 = bbox[0] if len(bbox) > 0 else 0, bbox[2] if len(bbox) > 2 else 0
-                # Add space if gap between previous span and this one
-                if prev_x1 is not None and x0 - prev_x1 > SPAN_GAP_THRESHOLD and s_text:
-                    span_parts.append(" ")
-                span_parts.append(s_text)
-                prev_x1 = x1
+                value = span.get("text", "")
+                if not value:
+                    continue
+                if previous and not (span_parts[-1][-1].isspace() or value[0].isspace()):
+                    left, right = previous.get("bbox"), span.get("bbox")
+                    if left and right and _word_gap(previous, span, right[0] - left[2]):
+                        span_parts.append(" ")
+                span_parts.append(value)
+                previous = span
             line_texts.append("".join(span_parts))
         text = "\n".join(line_texts)
 
@@ -1666,7 +1672,7 @@ def _merge_line_items(
 
     1. Same visual line: abs(y1 - y2) < LINE_THRESHOLD (already satisfied by line grouping)
     2. Same typography: fontname equal, font size difference < epsilon, rotation equal
-    3. Horizontal gap is small: gap = next.x0 - current.x1, gap < avg_char_width * RATIO
+    3. Horizontal gap is small: gap = next.x0 - current.x1, gap below the font-relative word threshold
 
     If all 3 are true → merge.
     """
@@ -1722,7 +1728,7 @@ def _merge_line_items(
         )
 
         # Condition 3: Gap is small
-        # For horizontal text: gap = next.x0 - current.x1, gap < avg_char_width * RATIO
+        # For horizontal text: gap = next.x0 - current.x1, gap below the font-relative word threshold
         # For vertical text: gap = next.top - current.bottom, gap < avg_char_height * RATIO
         is_rotated = current.get("rotation", 0) != 0 or not current.get("upright", True)
 
@@ -1752,14 +1758,7 @@ def _merge_line_items(
             # gap = next.x0 - current.x1
             x_gap = item.get("x0", 0) - current.get("x1", 0)
 
-            # Calculate average character width
-            current_width = current.get("x1", 0) - current.get("x0", 0)
-            current_text_len = max(len(current.get("text", "")), 1)
-            avg_char_width = (
-                current_width / current_text_len if current_width > 0 else item.get("size", 12)
-            )
-
-            small_gap = x_gap < avg_char_width * x_gap_ratio
+            small_gap = not _word_gap(current, item, x_gap)
 
         # Merge if ALL 3 conditions are true
         if same_line and same_typography and small_gap:
@@ -2916,14 +2915,14 @@ def _line_to_text(merged_items: List[Dict[str, Any]]) -> str:
         if i > 0:
             prev_item = merged_items[i - 1]
 
-            # Layer 1: Geometry-aware space insertion (for price-word boundaries)
-            if _should_insert_space(prev_item, item):
-                text += " "
-            else:
-                # Layer 2: Regular spacing based on gap size
+            value = item.get("text", "")
+            if text and value and not (text[-1].isspace() or value[0].isspace()):
                 gap = item.get("x0", 0) - prev_item.get("x1", 0)
-                item_size = item.get("size", 12)
-                if gap > item_size * 0.8:
+                if prev_item.get("rotation") or not prev_item.get("upright", True):
+                    separated = gap > item.get("size", 12) * 0.8
+                else:
+                    separated = _word_gap(prev_item, item, gap)
+                if separated or _should_insert_space(prev_item, item):
                     text += " "
 
         text += item.get("text", "")

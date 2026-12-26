@@ -24,7 +24,7 @@ except ImportError:
     np = None
 
 try:
-    import fitz  # PyMuPDF for PDF to image conversion
+    from .._pymupdf import fitz
 except ImportError:
     fitz = None
 

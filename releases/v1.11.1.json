@@ -1,0 +1,18 @@
+{
+  "version": "1.11.1",
+  "tag": "v1.11.1",
+  "release_date": "2026-12-26",
+  "status": "released",
+  "changes": {
+    "fixed": [
+      "**PDF spacing**: Preserve word gaps and line breaks in structured text, JSON and Markdown when a PDF positions words without literal spaces."
+    ],
+    "changed": [
+      "**PDF dependencies**: Standard installations include PyMuPDF. PreOCR prefers its modern import name and keeps pdfplumber as a fallback."
+    ]
+  },
+  "artifacts": {
+    "pypi": "https://pypi.org/project/preocr/1.11.1/",
+    "github": "https://github.com/yuvaraj-kannan/preocr/releases/tag/v1.11.1"
+  }
+}
