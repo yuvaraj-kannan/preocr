@@ -101,6 +101,8 @@ def process_document(
         for n in scans:
             try:
                 images = prepare_for_ocr(path, pages=[n], dpi=dpi)
+                if isinstance(images, tuple):
+                    images = images[0]
                 text = recognize(images[0] if isinstance(images, list) else images)
                 if not isinstance(text, str):
                     raise TypeError("OCR engine must return a string")

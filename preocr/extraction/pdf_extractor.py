@@ -1322,8 +1322,8 @@ def _extract_page_images_pymupdf(
     # Enumerate visible placements, including repeated and inline images.
     for idx, info in enumerate(page.get_image_info(xrefs=True)):
         image_id = generate_element_id(f"img_{start_counter + idx}")
-        rect = info["bbox"] if include_bbox else (0, 0, page_width, page_height)
-        bbox = create_bbox(*rect, page_num, page_width, page_height)
+        x0, y0, x1, y1 = info["bbox"] if include_bbox else (0.0, 0.0, page_width, page_height)
+        bbox = create_bbox(x0, y0, x1, y1, page_num, page_width, page_height)
 
         image_element = Element(
             element_id=image_id,
