@@ -14,7 +14,7 @@ except ImportError:
     pass
 
 try:
-    import fitz as _fitz  # noqa: F401
+    from .._pymupdf import fitz as _fitz
 
     fitz = _fitz
 except ImportError:

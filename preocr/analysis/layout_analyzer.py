@@ -16,7 +16,7 @@ except ImportError:
     pdfplumber = None  # type: ignore[assignment]
 
 try:
-    import fitz  # PyMuPDF
+    from .._pymupdf import fitz
 except ImportError:
     fitz = None
 

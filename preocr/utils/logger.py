@@ -145,7 +145,7 @@ def suppress_pdf_warnings() -> Iterator[None]:
             original_pdfplumber_level = None
 
         try:
-            import fitz  # PyMuPDF  # noqa: F401
+            from .._pymupdf import fitz  # noqa: F401
 
             pymupdf_logger = logging.getLogger("fitz")
             pymupdf_original_level = pymupdf_logger.level

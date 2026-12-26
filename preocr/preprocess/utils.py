@@ -21,7 +21,7 @@ except ImportError:
     pass
 
 try:
-    import fitz as _fitz  # PyMuPDF
+    from .._pymupdf import fitz as _fitz
 
     fitz = _fitz
 except ImportError:

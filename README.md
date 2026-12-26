@@ -162,6 +162,10 @@ Requires `pip install preocr[layout-refinement]`.
 
 ### Document Extraction (`extract_native_data`)
 
+Starting with 1.11.1, `pip install preocr` installs PyMuPDF by default.
+Both PDF backends use text positions to preserve word gaps in structured elements,
+JSON and Markdown. Existing calls to `extract_native_data` need no changes.
+
 - **Element Classification**: 11+ element types (Title, NarrativeText, Table, Header, Footer, etc.)
 - **Table Extraction**: Advanced table extraction with cell-level metadata
 - **Form Field Detection**: Extract PDF form fields with semantic naming
@@ -694,7 +698,7 @@ Prepare image(s) for OCR using detection-aware preprocessing.
 
 **Returns:** Processed numpy array or list of arrays. With `return_meta=True`: `(img, meta)`.
 
-**Requires:** `pip install preocr[layout-refinement]` (OpenCV, PyMuPDF for PDFs)
+**Requires:** `pip install preocr[layout-refinement]` (adds OpenCV)
 
 ---
 
@@ -738,7 +742,7 @@ PreOCR focuses on **OCR routing**—it doesn't perform extraction by default. Us
 **2. PDF text extraction returns empty**
 - Check if PDF is password-protected
 - Verify PDF is not corrupted
-- Install both `pdfplumber` and `PyMuPDF`
+- A standard install includes PyMuPDF and pdfplumber. PreOCR tries PyMuPDF first and falls back to pdfplumber if needed.
 
 **3. OpenCV layout analysis not working**
 - Install: `pip install preocr[layout-refinement]`
@@ -777,7 +781,7 @@ PreOCR is a Python library. For HTTP APIs, wrap it in FastAPI or Flask—see [pr
 
 ```bash
 # Clone repository
-git clone https://github.com/yuvaraj3855/preocr.git
+git clone https://github.com/yuvaraj-kannan/preocr.git
 cd preocr
 
 # Install in development mode
@@ -850,7 +854,7 @@ Apache License 2.0 - see [LICENSE](LICENSE) for details.
 
 - **Website**: [preocr.io](https://preocr.io) – Python OCR detection and document processing
 - **PyPI**: [pypi.org/project/preocr](https://pypi.org/project/preocr) – Install with `pip install preocr`
-- **GitHub**: [github.com/yuvaraj3855/preocr](https://github.com/yuvaraj3855/preocr) – Source code and issues
+- **GitHub**: [github.com/yuvaraj-kannan/preocr](https://github.com/yuvaraj-kannan/preocr) – Source code and issues
 - **Documentation**: [CHANGELOG](docs/CHANGELOG.md) • [OCR Decision Model](docs/OCR_DECISION_MODEL.md) • [Contributing](docs/CONTRIBUTING.md)
 
 ---
@@ -859,6 +863,6 @@ Apache License 2.0 - see [LICENSE](LICENSE) for details.
 
 **PreOCR – Python OCR detection library. Skip OCR for digital PDFs. Save time and money.**
 
-[Website](https://preocr.io) · [GitHub](https://github.com/yuvaraj3855/preocr) · [PyPI](https://pypi.org/project/preocr) · [Report Issue](https://github.com/yuvaraj3855/preocr/issues)
+[Website](https://preocr.io) · [GitHub](https://github.com/yuvaraj-kannan/preocr) · [PyPI](https://pypi.org/project/preocr) · [Report Issue](https://github.com/yuvaraj-kannan/preocr/issues)
 
 </div>
