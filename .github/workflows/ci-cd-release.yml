@@ -63,6 +63,15 @@ jobs:
       - name: Check if version bump needed
         id: bump
         run: |
+          # Resume an automated bump if tests failed before the release tag.
+          CURRENT_VERSION="${{ steps.current_version.outputs.current_version }}"
+          if ! git rev-parse -q --verify "refs/tags/v$CURRENT_VERSION" >/dev/null &&
+             [[ "$(git log -1 --format=%s -- preocr/version.py)" == "chore: bump version to $CURRENT_VERSION" ]]; then
+            echo "new_version=$CURRENT_VERSION" >> "$GITHUB_OUTPUT"
+            echo "should_bump=true" >> "$GITHUB_OUTPUT"
+            echo "resume=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           set +e  # Don't exit on error
           python bump_version.py --dry-run > bump_output.txt 2>&1
           EXIT_CODE=$?
@@ -98,14 +107,14 @@ jobs:
           set -e  # Re-enable exit on error
       
       - name: Bump version
-        if: steps.bump.outputs.should_bump == 'true'
+        if: steps.bump.outputs.should_bump == 'true' && steps.bump.outputs.resume != 'true'
         run: |
           python bump_version.py --no-commit
           NEW_VERSION="${{ steps.bump.outputs.new_version }}"
           echo "✓ Version bumped to $NEW_VERSION"
       
       - name: Commit and push version bump
-        if: steps.bump.outputs.should_bump == 'true'
+        if: steps.bump.outputs.should_bump == 'true' && steps.bump.outputs.resume != 'true'
         run: |
           git add preocr/version.py
           git commit -m "chore: bump version to ${{ steps.bump.outputs.new_version }}"
