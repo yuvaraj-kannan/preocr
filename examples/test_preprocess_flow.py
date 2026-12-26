@@ -67,13 +67,9 @@ def test_image_file_auto():
 
         # Option A: User wires it
         if suggest and suggest is not False:
-            result, meta = prepare_for_ocr(
-                path, steps=suggest, return_meta=True, mode="quality"
-            )
+            result, meta = prepare_for_ocr(path, steps=suggest, return_meta=True, mode="quality")
         else:
-            result, meta = prepare_for_ocr(
-                path, steps=["denoise", "otsu"], return_meta=True
-            )
+            result, meta = prepare_for_ocr(path, steps=["denoise", "otsu"], return_meta=True)
         print(f"  applied_steps: {meta['applied_steps']}")
         print(f"  skipped_steps: {meta['skipped_steps']}")
 

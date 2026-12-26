@@ -87,7 +87,7 @@ def _pdf_page_to_array(
     """
     if fitz is None:
         raise ImportError(
-            "PyMuPDF (fitz) is required for PDF preprocessing. " "Install with: pip install pymupdf"
+            "PyMuPDF (fitz) is required for PDF preprocessing. Install with: pip install pymupdf"
         )
 
     zoom = dpi / 72

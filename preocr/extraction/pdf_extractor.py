@@ -2,7 +2,7 @@
 
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Union
 
 from .. import exceptions
 from ..utils.logger import get_logger
@@ -295,7 +295,9 @@ def _extract_with_pdfplumber(
             # FIX 1: Dedupe promoted rows by Y-position
             for table in all_tables:
                 if not table.metadata.get("is_decorative", False):
-                    _promote_narrative_to_table(all_elements, table, line_height=20.0)
+                    _promote_narrative_to_table(
+                        elements_by_page.get(table.page_number, []), table, line_height=20.0
+                    )
 
             # Step 4: Rebuild table rows cleanly (FIX 2: Rebuild from scratch)
             for table in all_tables:
@@ -371,6 +373,9 @@ def _extract_with_pdfplumber(
         pages_extracted=pages_to_process if pages else None,
     )
     result.metadata["extraction_validation"] = extraction_validation.model_dump()
+
+    if not include_bbox:
+        _hide_layout_boxes(all_elements, all_tables)
 
     # Populate result
     result.elements = all_elements
@@ -581,7 +586,9 @@ def _extract_with_pymupdf(
         # FIX 1: Dedupe promoted rows by Y-position
         for table in all_tables:
             if not table.metadata.get("is_decorative", False):
-                _promote_narrative_to_table(all_elements, table, line_height=20.0)
+                _promote_narrative_to_table(
+                    elements_by_page.get(table.page_number, []), table, line_height=20.0
+                )
 
         # Step 4: Rebuild table rows cleanly (FIX 2: Rebuild from scratch)
         for table in all_tables:
@@ -654,6 +661,9 @@ def _extract_with_pymupdf(
     )
     result.metadata["extraction_validation"] = extraction_validation.model_dump()
 
+    if not include_bbox:
+        _hide_layout_boxes(all_elements, all_tables)
+
     # Populate result
     result.elements = all_elements
     result.tables = all_tables
@@ -722,10 +732,7 @@ def _extract_page_elements(
         block_chars = block_data["chars"]
 
         # Calculate bbox from original chars (preserves accuracy)
-        if include_bbox:
-            bbox = calculate_bbox_from_chars(block_chars, page_num, page_width, page_height)
-        else:
-            bbox = create_bbox(0, 0, page_width, page_height, page_num, page_width, page_height)
+        bbox = calculate_bbox_from_chars(block_chars, page_num, page_width, page_height)
 
         # Classify element type
         font_size = block_chars[0].get("size", 12) if block_chars else 12
@@ -839,8 +846,12 @@ def _visual_blocks(blocks):
             rect = block.get("bbox")
             if len(groups) > 1 and all(line.get("bbox") for line in parts):
                 boxes = [line["bbox"] for line in parts]
-                rect = [min(b[0] for b in boxes), min(b[1] for b in boxes),
-                        max(b[2] for b in boxes), max(b[3] for b in boxes)]
+                rect = [
+                    min(b[0] for b in boxes),
+                    min(b[1] for b in boxes),
+                    max(b[2] for b in boxes),
+                    max(b[3] for b in boxes),
+                ]
             yield parts, rect, paired
 
 
@@ -888,18 +899,15 @@ def _extract_page_elements_pymupdf(
 
         # Calculate bbox
         bbox_rect = rect or [0, 0, page_width, page_height]
-        if include_bbox:
-            bbox = create_bbox(
-                bbox_rect[0],
-                bbox_rect[1],
-                bbox_rect[2],
-                bbox_rect[3],
-                page_num,
-                page_width,
-                page_height,
-            )
-        else:
-            bbox = create_bbox(0, 0, page_width, page_height, page_num, page_width, page_height)
+        bbox = create_bbox(
+            bbox_rect[0],
+            bbox_rect[1],
+            bbox_rect[2],
+            bbox_rect[3],
+            page_num,
+            page_width,
+            page_height,
+        )
 
         # Classify element type
         font_size = 12
@@ -977,7 +985,7 @@ def _extract_tables_pymupdf_native(
             rows, cols = len(data), max(len(r) for r in data) if data else 0
             table_bbox_rect = tab.bbox if hasattr(tab, "bbox") else [0, 0, page_width, page_height]
 
-            if include_bbox and len(table_bbox_rect) >= 4:
+            if len(table_bbox_rect) >= 4:
                 bbox = create_bbox(
                     table_bbox_rect[0],
                     table_bbox_rect[1],
@@ -994,8 +1002,8 @@ def _extract_tables_pymupdf_native(
             for row_idx, row in enumerate(data):
                 for col_idx, cell_text in enumerate(row):
                     text = str(cell_text or "").strip()
-                    cell_width = page_width / cols if cols > 0 else page_width
-                    cell_height = page_height / rows if rows > 0 else page_height
+                    cell_width = (bbox.x1 - bbox.x0) / cols
+                    cell_height = (bbox.y1 - bbox.y0) / rows
                     cell_bbox = create_bbox(
                         bbox.x0 + col_idx * cell_width,
                         bbox.y0 + row_idx * cell_height,
@@ -1094,8 +1102,8 @@ def _extract_page_tables(
                 # Approximate cell bbox
                 num_rows = len(table_data)
                 num_cols = len(row) if row else 0
-                cell_width = page_width / num_cols if num_cols > 0 else page_width
-                cell_height = page_height / num_rows if num_rows > 0 else page_height
+                cell_width = (table_bbox.x1 - table_bbox.x0) / num_cols
+                cell_height = (table_bbox.y1 - table_bbox.y0) / num_rows
 
                 cell_bbox = create_bbox(
                     table_bbox.x0 + col_idx * cell_width,
@@ -2238,15 +2246,17 @@ def _rebuild_table_rows(table: Table, line_height: float = 20.0) -> Table:
     if not table.cells:
         return table
 
-    # Group cells by approximate Y position (same row)
-    rows_by_y: Dict[int, List[TableCell]] = {}
+    # Native cells share the exact row top. Rounding can merge compact rows.
+    # Only promoted text (temporary row 999) needs approximate alignment.
+    has_promoted = any(cell.row == 999 for cell in table.cells)
+    rows_by_y: Dict[float, List[TableCell]] = {}
 
     for cell in table.cells:
         if not cell.bbox:
             continue
 
         y0 = cell.bbox.y0 if hasattr(cell.bbox, "y0") else getattr(cell.bbox, "y0", 0)
-        row_key = round(y0 / line_height)
+        row_key = round(y0 / line_height) if has_promoted else y0
 
         if row_key not in rows_by_y:
             rows_by_y[row_key] = []
@@ -2815,6 +2825,20 @@ def _validate_invoice(invoice_data: Dict[str, Any]) -> Dict[str, Any]:
     return validation
 
 
+def _hide_layout_boxes(elements: List[Element], tables: List[Table]) -> None:
+    """Replace internal geometry with page placeholders only after layout processing."""
+    items: List[Union[Element, Table]] = [*elements, *tables]
+    for item in items:
+        box = item.bbox
+        if not box:
+            continue
+        width, height = box.layout_width, box.layout_height
+        item.bbox = create_bbox(0, 0, width or 0, height or 0, box.page_number, width, height)
+        if isinstance(item, Table):
+            for cell in item.cells:
+                cell.bbox = item.bbox.model_copy()
+
+
 def _remove_elements_inside_tables(elements: List[Element], tables: List[Table]) -> List[Element]:
     """
     Remove narrative text elements that are inside table cells.
@@ -2851,6 +2875,8 @@ def _remove_elements_inside_tables(elements: List[Element], tables: List[Table])
         inside_table_cell = False
 
         for table in tables:
+            if table.page_number != elem.bbox.page_number:
+                continue
             # Skip decorative tables (they're duplicates anyway)
             if table.metadata.get("is_decorative", False):
                 continue

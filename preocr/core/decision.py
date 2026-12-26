@@ -301,7 +301,6 @@ def decide(
 
     # Rule 4: PDFs
     if mime == "application/pdf" or extension == "pdf":
-
         # ── Hard Digital guard ──────────────────────────────────────────────
         if text_length >= config.hard_digital_text_threshold:
             return (
@@ -374,8 +373,8 @@ def decide(
             return (
                 True,
                 f"{get_reason_description(ReasonCode.PDF_SCANNED)} "
-                f"(low-quality text layer: non_printable={non_printable*100:.1f}%, "
-                f"unicode_noise={unicode_noise*100:.1f}%, ocr_score={ocr_score:.2f})",
+                f"(low-quality text layer: non_printable={non_printable * 100:.1f}%, "
+                f"unicode_noise={unicode_noise * 100:.1f}%, ocr_score={ocr_score:.2f})",
                 max(confidence, 0.75),
                 CATEGORY_UNSTRUCTURED,
                 ReasonCode.PDF_SCANNED,

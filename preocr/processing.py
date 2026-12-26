@@ -7,6 +7,7 @@ from typing import Any, Optional, Union, cast
 
 from pydantic import BaseModel, Field
 
+from .constants import Config
 from .core.detector import needs_ocr
 from .core.extractor import extract_native_data
 from .extraction.formatters import format_as_markdown_with_pagewise
@@ -50,6 +51,8 @@ def process_document(
     ocr_engine: Optional[Engine] = None,
     output_format: str = "markdown",
     dpi: int = 300,
+    config: Optional[Config] = None,
+    markdown_clean: Optional[bool] = None,
     **native_options: Any,
 ):
     """Route a PDF or image. Page numbers are one-based. OCR is opt-in."""
@@ -59,7 +62,7 @@ def process_document(
             "process_document routes all pages. Use extract_native_data for a page selection."
         )
     path = str(file_path)
-    decision = needs_ocr(path, page_level=True)
+    decision = needs_ocr(path, page_level=True, config=config)
     pages = decision.get("pages") or []
     count = decision.get("page_count") or len(pages) or 1
     flags = {p["page_number"]: p["needs_ocr"] for p in pages}
@@ -114,6 +117,19 @@ def process_document(
 
     result.failed_pages.sort()
     result.complete = "\n\n".join(text for text in result.pagewise.values() if text)
+    if markdown_clean is False:
+        # Keep the merged page sequence intact, including OCR-only pages.
+        lines = [f"# Document: {path}", "", f"**Pages:** {count}"]
+        if (
+            result.native
+            and result.native.metadata
+            and native_options.get("include_metadata", True)
+        ):
+            lines.extend(["", "## Metadata"])
+            lines.extend(f"- **{key}:** {value}" for key, value in result.native.metadata.items())
+        if result.complete:
+            lines.extend(["", "## Content", "", result.complete])
+        result.complete = "\n".join(lines)
     return _format(result, output_format)
 
 

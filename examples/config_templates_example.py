@@ -12,21 +12,18 @@ from preocr import needs_ocr, Config
 def example_cost_optimization():
     """
     Example 1: Cost Optimization
-    
+
     Goal: Maximize digital PDF detection to minimize OCR costs
     Use case: High-volume batch processing where some false negatives are acceptable
     """
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("Example 1: Cost Optimization Preset")
-    print("="*70)
-    
+    print("=" * 70)
+
     config = Config.for_cost_optimization()
-    
-    result = needs_ocr(
-        "document.pdf",
-        config=config
-    )
-    
+
+    result = needs_ocr("document.pdf", config=config)
+
     print(f"Result: {'Needs OCR' if result['needs_ocr'] else 'Digital (skip OCR)'}")
     print(f"Confidence: {result['confidence']:.1%}")
     print("\n✅ Use this preset when:")
@@ -38,21 +35,18 @@ def example_cost_optimization():
 def example_scanned_documents():
     """
     Example 2: Scanned Documents
-    
+
     Goal: Detect scanned PDFs reliably (high OCR detection rate)
     Use case: Medical, legal, historical documents that are frequently scanned
     """
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("Example 2: Scanned Documents Preset")
-    print("="*70)
-    
+    print("=" * 70)
+
     config = Config.for_scanned_documents()
-    
-    result = needs_ocr(
-        "scanned_medical_record.pdf",
-        config=config
-    )
-    
+
+    result = needs_ocr("scanned_medical_record.pdf", config=config)
+
     print(f"Result: {'Needs OCR' if result['needs_ocr'] else 'Digital (skip OCR)'}")
     print(f"Confidence: {result['confidence']:.1%}")
     print("\n✅ Use this preset when:")
@@ -64,21 +58,18 @@ def example_scanned_documents():
 def example_tables_and_forms():
     """
     Example 3: Tables and Forms
-    
+
     Goal: Conservative detection to preserve structured data integrity
     Use case: Financial reports, tax forms, invoices, data extraction workflows
     """
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("Example 3: Tables and Forms Preset")
-    print("="*70)
-    
+    print("=" * 70)
+
     config = Config.for_tables_and_forms()
-    
-    result = needs_ocr(
-        "invoice.pdf",
-        config=config
-    )
-    
+
+    result = needs_ocr("invoice.pdf", config=config)
+
     print(f"Result: {'Needs OCR' if result['needs_ocr'] else 'Digital (skip OCR)'}")
     print(f"Confidence: {result['confidence']:.1%}")
     print("\n✅ Use this preset when:")
@@ -90,22 +81,22 @@ def example_tables_and_forms():
 def example_high_precision():
     """
     Example 4: High Precision
-    
+
     Goal: Maximum accuracy in every decision
     Use case: Compliance, validation, critical workflows
     """
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("Example 4: High Precision Preset")
-    print("="*70)
-    
+    print("=" * 70)
+
     config = Config.high_precision()
-    
+
     result = needs_ocr(
         "compliance_document.pdf",
         config=config,
-        layout_aware=True  # High precision also benefits from layout analysis
+        layout_aware=True,  # High precision also benefits from layout analysis
     )
-    
+
     print(f"Result: {'Needs OCR' if result['needs_ocr'] else 'Digital (skip OCR)'}")
     print(f"Confidence: {result['confidence']:.1%}")
     print("\n✅ Use this preset when:")
@@ -117,41 +108,43 @@ def example_high_precision():
 def example_batch_processing():
     """
     Example 5: Batch Processing with Presets
-    
+
     Goal: Process multiple files with consistent config
     """
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("Example 5: Batch Processing with Presets")
-    print("="*70)
-    
+    print("=" * 70)
+
     from pathlib import Path
-    
+
     # Use cost optimization for batch processing
     config = Config.for_cost_optimization()
-    
+
     pdf_files = [
         "report1.pdf",
         "report2.pdf",
         "report3.pdf",
     ]
-    
+
     results = []
     for pdf_file in pdf_files:
         try:
             result = needs_ocr(pdf_file, config=config)
-            results.append({
-                "file": Path(pdf_file).name,
-                "needs_ocr": result["needs_ocr"],
-                "confidence": result["confidence"]
-            })
+            results.append(
+                {
+                    "file": Path(pdf_file).name,
+                    "needs_ocr": result["needs_ocr"],
+                    "confidence": result["confidence"],
+                }
+            )
         except FileNotFoundError:
             print(f"⚠️  File not found: {pdf_file}")
-    
+
     # Print summary
     print(f"\nAnalyzed {len(results)} files with {config.__class__.__name__}")
     digital_count = sum(1 for r in results if not r["needs_ocr"])
     ocr_count = len(results) - digital_count
-    
+
     print(f"Digital (skip OCR): {digital_count}")
     print(f"Needs OCR: {ocr_count}")
 
@@ -159,12 +152,12 @@ def example_batch_processing():
 def example_cli_usage():
     """
     CLI Usage Examples
-    
+
     You can also use config presets from the command line!
     """
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("CLI Usage Examples")
-    print("="*70)
+    print("=" * 70)
     print("""
 # Check a single file with cost optimization preset
 preocr check document.pdf -c cost-optimization --verbose
@@ -191,16 +184,16 @@ Available presets:
 def example_creating_custom_config():
     """
     Example 6: Creating Custom Configurations
-    
+
     If presets don't fit your exact needs, you can customize them further!
     """
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("Example 6: Customizing Presets")
-    print("="*70)
-    
+    print("=" * 70)
+
     # Start with a preset and customize
     config = Config.for_cost_optimization()
-    
+
     # Modify specific thresholds for your domain
     custom_config = Config(
         # Copy most settings from cost-optimization
@@ -213,7 +206,7 @@ def example_creating_custom_config():
         digital_bias_text_coverage_min=70.0,  # Higher threshold
         digital_bias_image_coverage_max=30.0,  # Lower image threshold
     )
-    
+
     print("✅ Custom config created by starting with a preset and adjusting thresholds")
     print(f"   ocr_decision_threshold: {custom_config.ocr_decision_threshold}")
     print(f"   digital_bias_text_coverage_min: {custom_config.digital_bias_text_coverage_min}")
@@ -223,22 +216,22 @@ def example_creating_custom_config():
 if __name__ == "__main__":
     print("\n" + "🚀 PreOCR Config Templates Examples")
     print("=" * 70)
-    
+
     # Note: These examples use placeholder file paths
     # In real usage, replace with actual files
-    
+
     try:
         example_cost_optimization()
     except FileNotFoundError:
         print("(File not found - example shows usage pattern)")
-    
+
     example_scanned_documents.__doc__ and print(example_scanned_documents.__doc__)
     example_tables_and_forms.__doc__ and print(example_tables_and_forms.__doc__)
     example_high_precision.__doc__ and print(example_high_precision.__doc__)
     example_batch_processing()
     example_cli_usage()
     example_creating_custom_config()
-    
-    print("\n" + "="*70)
+
+    print("\n" + "=" * 70)
     print("📚 For more info, see documentation: https://preocr.io")
-    print("="*70 + "\n")
+    print("=" * 70 + "\n")

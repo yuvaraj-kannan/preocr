@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from preocr import plan_ocr_for_document
-from preocr.planner import PageContextSignals, PageIntent, PageOCRDecision
+from preocr.planner import PageContextSignals
 from preocr.planner.config import PlannerConfig
 from preocr.planner.intent import classify_medical_intent, OCR_CRITICAL_INTENTS
 

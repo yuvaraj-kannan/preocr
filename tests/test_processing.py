@@ -50,6 +50,10 @@ def test_callback_and_placement(mixed):
     assert callback.call_args.args[0].shape == (400, 400)
     assert result.ocr_pages == result.pages_needing_ocr == [2]
     assert result.skipped_pages == []
+    ids = {element.element_id for element in result.native.elements}
+    assert ids
+    assert set(result.native.reading_order) <= ids
+    assert all(set(section.elements) <= ids for section in result.native.sections)
     assert (
         result.complete.index("Digital page 1")
         < result.complete.index("Scanned text")
@@ -100,3 +104,51 @@ def test_missing_extra(monkeypatch):
     monkeypatch.setitem(sys.modules, "rapidocr", None)
     with pytest.raises(ImportError, match=r"preocr\[rapidocr\]"):
         load_engine("rapidocr")
+
+
+@pytest.mark.parametrize("batch", [False, True])
+def test_processing_options(mixed, monkeypatch, batch):
+    from preocr import Config, needs_ocr
+
+    detect = Mock(wraps=needs_ocr)
+    monkeypatch.setattr("preocr.processing.needs_ocr", detect)
+    config = Config()
+
+    def run(**options):
+        kwargs = dict(config=config, ocr_engine=lambda image: "Scan", dpi=72, **options)
+        if batch:
+            return process_documents([mixed], **kwargs)[0]
+        return process_document(mixed, **kwargs)
+
+    plain = run()
+    detect.assert_called_once_with(str(mixed), page_level=True, config=config)
+    assert plain == run(markdown_clean=True)
+    detailed = run(markdown_clean=False, include_metadata=False)
+    assert detailed["pagewise"] == plain["pagewise"]
+    assert detailed["complete"].startswith(f"# Document: {mixed}")
+    assert "## Metadata" not in detailed["complete"]
+    assert detailed["complete"].endswith(plain["complete"])
+    assert plain["complete"].count("Scan") == 1
+    assert not detailed["errors"]
+
+
+def test_separate_margin_blocks(tmp_path):
+    path = tmp_path / "margins.pdf"
+    with fitz.open() as doc:
+        page = doc.new_page(width=600, height=800)
+        page.insert_text((40, 45), "TopMarker")
+        page.insert_text((40, 350), "BodyMarker with enough native text for detection. " * 2)
+        page.insert_text((40, 765), "BottomMarker")
+        doc.save(str(path))
+    for top, bottom in [(False, False), (True, False), (False, True), (True, True)]:
+        result = process_document(
+            path,
+            exclude_header=top,
+            exclude_footer=bottom,
+            header_fraction=0.1,
+            footer_fraction=0.1,
+        )
+        assert not result["errors"]
+        assert "BodyMarker" in result["complete"]
+        assert ("TopMarker" in result["complete"]) == (not top)
+        assert ("BottomMarker" in result["complete"]) == (not bottom)

@@ -427,8 +427,8 @@ def batch_analyze(
                 [
                     "─" * 80,
                     f"Summary: {total} files analyzed",
-                    f"  Digital (no OCR needed): {digital_count} ({digital_count/total:.1%})",
-                    f"  Needs OCR: {needs_ocr_count} ({needs_ocr_count/total:.1%})",
+                    f"  Digital (no OCR needed): {digital_count} ({digital_count / total:.1%})",
+                    f"  Needs OCR: {needs_ocr_count} ({needs_ocr_count / total:.1%})",
                     f"  Average confidence: {avg_confidence:.1%}",
                     "",
                 ]

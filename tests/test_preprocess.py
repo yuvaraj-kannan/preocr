@@ -12,7 +12,6 @@ pytest.importorskip("numpy")
 
 from preocr.preprocess import PreprocessConfig, prepare_for_ocr
 from preocr.preprocess.pipeline import (
-    DEFAULT_STEPS,
     PIPELINE_ORDER,
     _apply_guardrails,
     _apply_mode_filter,
@@ -116,7 +115,9 @@ def test_prepare_for_ocr_binary_skip():
 def test_prepare_for_ocr_mode_fast():
     """Fast mode excludes denoise and rescale from pipeline."""
     img = np.random.randint(0, 256, (80, 80), dtype=np.uint8)
-    result, meta = prepare_for_ocr(img, steps=["denoise", "deskew", "otsu"], mode="fast", return_meta=True)
+    result, meta = prepare_for_ocr(
+        img, steps=["denoise", "deskew", "otsu"], mode="fast", return_meta=True
+    )
     assert "denoise" not in meta["applied_steps"]
     assert "rescale" not in meta["applied_steps"]
 

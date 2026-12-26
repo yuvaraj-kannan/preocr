@@ -217,6 +217,14 @@ result = process_document("mixed.pdf", ocr_engine="rapidocr")
 batch = process_documents(["a.pdf", "b.pdf"], ocr_engine="tesseract")
 ```
 
+Both processing functions accept `config=Config(...)` for OCR detection.
+By default, `complete` contains just the page text. Set `markdown_clean=False`
+to add the file path, page count and available native metadata to `complete`.
+Use `include_metadata=False` to omit the metadata section. These options leave
+`pagewise` free of document details. Native IDs are unique to each extraction.
+Header and footer filters remove whole blocks. A block starting in the header
+zone can include body text, so check the result before discarding the original.
+
 Engine names are `tesseract`, `rapidocr` and `paddleocr`. Neural engines may download
 models on first use. Wheel availability depends on the platform and Python version.
 A missing selected backend raises an installation error when needed. Check

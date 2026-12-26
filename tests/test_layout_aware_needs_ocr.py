@@ -51,9 +51,9 @@ def test_layout_aware_digital_pdf_no_ocr():
 
     # Both should detect that OCR is NOT needed
     assert result_basic["needs_ocr"] is False, "Basic detection should identify no need for OCR"
-    assert (
-        result_layout["needs_ocr"] is False
-    ), "Layout-aware detection should identify no need for OCR"
+    assert result_layout["needs_ocr"] is False, (
+        "Layout-aware detection should identify no need for OCR"
+    )
 
     # Layout-aware should provide layout analysis
     # Should have layout information

@@ -8,7 +8,7 @@ def main():
     """Demonstrate basic PreOCR usage."""
     # Use real files from the datasets directory
     data_dir = Path(__file__).parent.parent / "datasets"
-    
+
     files = [
         data_dir / "product-manual.pdf",
         data_dir / "Multiturn-ContosoBenefits.pdf",
@@ -23,7 +23,7 @@ def main():
         if not file_path.exists():
             print(f"\n⚠️  File not found: {file_path.name} (skipping)")
             continue
-            
+
         try:
             result = needs_ocr(str(file_path))
 

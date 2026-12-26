@@ -113,7 +113,11 @@ def test_digital_bias_high_text_moderate_image():
     assert needs is False
     assert category == "structured"
     assert reason_code == "PDF_DIGITAL"
-    assert "hard digital" in reason.lower() or "digital bias" in reason.lower() or "extractable" in reason.lower()
+    assert (
+        "hard digital" in reason.lower()
+        or "digital bias" in reason.lower()
+        or "extractable" in reason.lower()
+    )
 
 
 def test_hybrid_rule_high_image_low_text():

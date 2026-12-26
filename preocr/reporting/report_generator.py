@@ -657,7 +657,9 @@ def _build_summary_section(summary: Dict[str, Any], config: ReportConfig) -> str
     conf_class = (
         "confidence-high"
         if avg_conf >= 0.8
-        else "confidence-medium" if avg_conf >= 0.6 else "confidence-low"
+        else "confidence-medium"
+        if avg_conf >= 0.6
+        else "confidence-low"
     )
 
     return f"""
@@ -712,9 +714,9 @@ def _build_charts_section(summary: Dict[str, Any]) -> str:
         ft_html.append(f"""
         <tr>
           <td>{_escape_html(ft)}</td>
-          <td>{counts['total']}</td>
-          <td><span class="status-digital">{counts['total'] - counts['ocr']}</span></td>
-          <td><span class="status-ocr">{counts['ocr']}</span></td>
+          <td>{counts["total"]}</td>
+          <td><span class="status-digital">{counts["total"] - counts["ocr"]}</span></td>
+          <td><span class="status-ocr">{counts["ocr"]}</span></td>
           <td>{pct:.1f}%</td>
         </tr>
         """)
@@ -726,9 +728,9 @@ def _build_charts_section(summary: Dict[str, Any]) -> str:
         cat_html.append(f"""
         <tr>
           <td>{_escape_html(cat)}</td>
-          <td>{counts['total']}</td>
-          <td><span class="status-digital">{counts['total'] - counts['ocr']}</span></td>
-          <td><span class="status-ocr">{counts['ocr']}</span></td>
+          <td>{counts["total"]}</td>
+          <td><span class="status-digital">{counts["total"] - counts["ocr"]}</span></td>
+          <td><span class="status-ocr">{counts["ocr"]}</span></td>
           <td>{pct:.1f}%</td>
         </tr>
         """)
@@ -749,7 +751,7 @@ def _build_charts_section(summary: Dict[str, Any]) -> str:
               </tr>
             </thead>
             <tbody>
-              {''.join(ft_html)}
+              {"".join(ft_html)}
             </tbody>
           </table>
         </div>
@@ -767,7 +769,7 @@ def _build_charts_section(summary: Dict[str, Any]) -> str:
               </tr>
             </thead>
             <tbody>
-              {''.join(cat_html)}
+              {"".join(cat_html)}
             </tbody>
           </table>
         </div>
@@ -792,7 +794,9 @@ def _build_results_section(
         conf_class = (
             "confidence-high"
             if confidence >= 0.8
-            else "confidence-medium" if confidence >= 0.6 else "confidence-low"
+            else "confidence-medium"
+            if confidence >= 0.6
+            else "confidence-low"
         )
 
         file_name = Path(result.get("file", "")).name
@@ -814,7 +818,7 @@ def _build_results_section(
                 signals_html = f"""
                 <div class="signals">
                   <div class="signals-header">Signals:</div>
-                  {' • '.join(signal_lines)}
+                  {" • ".join(signal_lines)}
                 </div>
                 """
 
@@ -842,7 +846,7 @@ def _build_results_section(
           </tr>
         </thead>
         <tbody>
-          {''.join(rows)}
+          {"".join(rows)}
         </tbody>
       </table>
     </div>
